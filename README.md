@@ -148,11 +148,11 @@ This can matter substantially for asymmetric parties. For example, a party with 
 
 Player-army outgoing damage uses the combined Melee, Ranged, and Magic Force of the army and is mitigated by enemy Defense.
 
-Incoming enemy damage is evaluated separately for Melee, Ranged, and Magic. Each lane is mitigated by the army's Defense plus its corresponding Force stat.
+Incoming enemy damage is evaluated separately for Melee, Ranged, and Magic. Each lane's effective player defense is its matching Force plus the army's Defense multiplied by the player defense factor (1.5 by default).
 
-Damage is floored after the applicable damage components are combined.
+Both directions use the same mitigation constant (600 by default). The three incoming lane contributions are summed and rounded to the nearest integer; outgoing damage uses raw enemy Defense and is floored after mitigation.
 
-Several combat constants are based on observed in-game behavior and can be adjusted through the Game Model settings.
+The mitigation constant and player defense factor can be adjusted through the Game Model settings.
 
 ## Fortify XP
 
@@ -182,7 +182,7 @@ It contains editable mechanics and constants such as:
 - wave timings
 - combat interval
 - initial army stats
-- damage mitigation constants
+- shared mitigation constant and player defense factor
 - enemy scaling formulas
 - enemy Force variation
 - XP formulas

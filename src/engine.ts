@@ -145,18 +145,19 @@ namespace Gauntlet {
   }
 
   export function incomingDamage(lanes: readonly number[], stats: Record<Role, number>, cfg: GameConfig): number {
-    const c = cfg.incoming_constant;
-    const d = stats.Defense;
+    const c = cfg.mitigation_constant;
+    const d = stats.Defense * cfg.player_defense_factor;
     let total = 0;
     total += lanes[0] * c / (c + d + stats.Melee);
     total += lanes[1] * c / (c + d + stats.Ranged);
     total += lanes[2] * c / (c + d + stats.Magic);
-    return Math.floor(total + 1e-12);
+    // Observed in-game hits match rounding the combined three-lane damage.
+    return roundHalfUp(total);
   }
 
   export function outgoingDamage(stats: Record<Role, number>, eDef: number, cfg: GameConfig): number {
     const attack = stats.Melee + stats.Ranged + stats.Magic;
-    const c = cfg.outgoing_constant;
+    const c = cfg.mitigation_constant;
     return Math.floor(attack * c / (c + eDef) + 1e-12);
   }
 

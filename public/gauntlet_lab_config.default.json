@@ -1,5 +1,5 @@
 {
-  "config_version": 6,
+  "config_version": 7,
   "defaults": {
     "profiles": {
       "Me": {
@@ -773,8 +773,8 @@
       "wave_interval": 20.0,
       "combat_interval": 1.5,
       "starting_stat": 10.0,
-      "incoming_constant": 425.0,
-      "outgoing_constant": 600.0,
+      "mitigation_constant": 600.0,
+      "player_defense_factor": 1.5,
       "lane_noise_per_wave": 0.0155,
       "lane_noise_cap": 0.9,
       "use_lane_noise": true,
@@ -1615,8 +1615,8 @@
       "wave_interval": 20.0,
       "combat_interval": 1.5,
       "starting_stat": 10.0,
-      "incoming_constant": 425.0,
-      "outgoing_constant": 600.0,
+      "mitigation_constant": 600.0,
+      "player_defense_factor": 1.5,
       "lane_noise_per_wave": 0.0155,
       "lane_noise_cap": 0.9,
       "use_lane_noise": true,

@@ -29,8 +29,8 @@ namespace Gauntlet {
     wave_interval: number;
     combat_interval: number;
     starting_stat: number;
-    incoming_constant: number;
-    outgoing_constant: number;
+    mitigation_constant: number;
+    player_defense_factor: number;
     lane_noise_per_wave: number;
     lane_noise_cap: number;
     use_lane_noise: boolean;
