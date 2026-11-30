@@ -802,7 +802,8 @@
         40
       ],
       "max_wave": 160,
-      "raw_material_value_divisor": 3
+      "raw_material_value_divisor": 3,
+      "lucky_upgrade_chance": 0.01
     },
     "optimizer": {
       "objective": "XP / hour",
@@ -1644,7 +1645,8 @@
         40
       ],
       "max_wave": 160,
-      "raw_material_value_divisor": 3
+      "raw_material_value_divisor": 3,
+      "lucky_upgrade_chance": 0.01
     },
     "optimizer": {
       "objective": "XP / hour",

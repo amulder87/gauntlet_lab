@@ -40,9 +40,13 @@ namespace Gauntlet {
     return cfg.material_values[tier];
   }
 
-  export function savedRawContribution(savedRaw: number, processedMaterialValue: number, cfg: GameConfig): number {
+  function savedRawTotalContribution(totalSavedRawValue: number, cfg: GameConfig): number {
     const divisor = Math.max(1e-9, cfg.raw_material_value_divisor ?? 3);
-    return Math.floor(Math.max(0, Math.trunc(savedRaw)) * processedMaterialValue / divisor);
+    return Math.floor(Math.max(0, totalSavedRawValue) / divisor);
+  }
+
+  export function savedRawContribution(savedRaw: number, processedMaterialValue: number, cfg: GameConfig): number {
+    return savedRawTotalContribution(Math.max(0, Math.trunc(savedRaw)) * processedMaterialValue, cfg);
   }
 
   export function generateOneLoop(
@@ -60,45 +64,54 @@ namespace Gauntlet {
     const gatherP = clamp(rs.gather_success, 0, 1);
     const processP = clamp(rs.process_success, 0, 1);
     const saveP = materialSaveChance(rs);
+    const baseTier = Math.max(0, Math.min(cfg.material_values.length - 1, Math.trunc(rs.tier)));
+    const baseValue = cfg.material_values[baseTier];
+    // Lucky upgrades are per successfully gathered item, including each item
+    // from a double gather. Defense and T10+ cannot receive the upgrade.
+    const luckyP = role !== "Defense" && baseTier < 10 && baseTier + 1 < cfg.material_values.length
+      ? clamp(cfg.lucky_upgrade_chance ?? 0.01, 0, 1) : 0;
+    const luckyValue = luckyP > 0 ? cfg.material_values[baseTier + 1] : baseValue;
     const fortressSpeedup = Math.max(1e-9, cfg.fortress_speedup ?? 10);
     const gatherTime = Math.max(1e-6, rs.gather_time / fortressSpeedup);
     const processTime = Math.max(1e-6, rs.process_time / fortressSpeedup);
     const xpEvents: ActionXPEvent[] = [];
     let t = startTime + cfg.fortress_node_distance / speed;
 
-    let raw = 0;
-    while (raw < bagSize) {
+    // Retain each item's upgrade status through processing; a single double
+    // gather may produce zero, one, or two upgraded goods.
+    const luckyItems: boolean[] = [];
+    while (luckyItems.length < bagSize) {
       t += gatherTime;
       const success = rng.random() < gatherP;
       if (captureXp) xpEvents.push({time: t, success});
       if (success) {
-        raw += 1;
-        if (raw < bagSize && rng.random() < doubleP) {
-          raw += 1;
-          if (raw > bagSize) raw = bagSize;
+        const isLucky = luckyP > 0 && rng.random() < luckyP;
+        luckyItems.push(isLucky);
+        if (luckyItems.length < bagSize && rng.random() < doubleP) {
+          const secondIsLucky = luckyP > 0 && rng.random() < luckyP;
+          luckyItems.push(secondIsLucky);
         }
       }
     }
 
     t += cfg.gather_process_distance / speed;
-    let processed = 0;
-    let savedRaw = 0;
-    for (let i = 0; i < raw; i++) {
+    let processedValue = 0;
+    let savedRawValue = 0;
+    for (const isLucky of luckyItems) {
       t += processTime;
       const success = rng.random() < processP;
       if (captureXp) xpEvents.push({time: t, success});
       if (success) {
-        processed += 1;
-        // Material saving is only checked after a successful processing action.
-        // Saved raw materials are carried to the fortress for partial raw value;
-        // they are not processed again during the same loop.
-        if (saveP > 0 && rng.random() < saveP) savedRaw += 1;
+        const itemValue = isLucky ? luckyValue : baseValue;
+        processedValue += itemValue;
+        // Only successful processing attempts can preserve their raw input.
+        // Saved raw contributes one fraction of that item's actual tier value.
+        if (saveP > 0 && rng.random() < saveP) savedRawValue += itemValue;
       }
     }
 
     t += cfg.fortress_node_distance / speed;
-    const processedValue = materialValue(profile, role, cfg);
-    const amount = processed * processedValue + savedRawContribution(savedRaw, processedValue, cfg);
+    const amount = processedValue + savedRawTotalContribution(savedRawValue, cfg);
     return {
       deposit: {time: t, role, amount},
       xpEvents,

@@ -46,6 +46,7 @@ namespace Gauntlet {
     completion_xp_power: number;
     material_values: number[];
     raw_material_value_divisor: number;
+    lucky_upgrade_chance: number;
     max_wave: number;
   }
 
