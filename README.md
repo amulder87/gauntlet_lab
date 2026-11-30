@@ -105,6 +105,8 @@ Failed gathering attempts consume time but produce no resource.
 
 A successful double gather produces two resources when backpack space allows.
 
+Every successfully gathered item independently has a **1% lucky upgrade chance** by default, including each item of a double gather. A lucky item gains one material tier (so T7 becomes T8), and when processed successfully it contributes the upgraded tier's value. Lucky upgrades do not occur for Defense gathering or at T10 and above. A successful material-save roll also retains the upgraded raw item's value, divided by the raw-material divisor; all saved raw contributions are summed before flooring the deposit bonus. The lucky chance is configurable in Game Model.
+
 Each raw resource receives one processing attempt. A failed processing attempt loses that resource.
 
 ### Waves and combat
@@ -186,7 +188,7 @@ It contains editable mechanics and constants such as:
 - enemy scaling formulas
 - enemy Force variation
 - XP formulas
-- material contribution values
+- material contribution values and lucky upgrade chance
 
 This makes it possible to update the simulator as Gauntlet mechanics are better understood without rewriting the application.
 
