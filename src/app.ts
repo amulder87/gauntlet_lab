@@ -75,7 +75,7 @@ namespace GauntletWeb {
     if (!Number.isFinite(state.game.raw_material_value_divisor)) {
       state.game.raw_material_value_divisor = factoryState.game.raw_material_value_divisor ?? 3;
     }
-    const legacyGame = state.game as Gauntlet.GameConfig & {gather_time_min?: number; gather_time_max?: number; fortress_speedup?: number};
+    const legacyGame = state.game as Gauntlet.GameConfig & {gather_time_min?: number; gather_time_max?: number; fortress_speedup?: number; incoming_constant?: number; outgoing_constant?: number};
     if (!Number.isFinite(state.game.action_time_min)) {
       state.game.action_time_min = Number.isFinite(legacyGame.gather_time_min) ? legacyGame.gather_time_min! : (factoryState.game.action_time_min ?? 2.0);
     }
@@ -104,6 +104,17 @@ namespace GauntletWeb {
     state.game.fortress_speedup = Number.isFinite(legacyGame.fortress_speedup) && legacyGame.fortress_speedup! > 0
       ? legacyGame.fortress_speedup!
       : defaultFortressSpeedup;
+    // Retired incoming/outgoing mitigation settings are discarded rather than
+    // mapped to the new shared constant. Only explicitly saved values for the
+    // new field are retained; otherwise use the factory default.
+    if (!Number.isFinite(state.game.mitigation_constant)) {
+      state.game.mitigation_constant = factoryState.game.mitigation_constant;
+    }
+    if (!Number.isFinite(state.game.player_defense_factor)) {
+      state.game.player_defense_factor = factoryState.game.player_defense_factor;
+    }
+    delete legacyGame.incoming_constant;
+    delete legacyGame.outgoing_constant;
     delete legacyGame.gather_time_min;
     delete legacyGame.gather_time_max;
 
@@ -486,8 +497,8 @@ namespace GauntletWeb {
           <p>Incoming stacked waves do not count as cleared waves; only fully defeated waves count toward the final result.</p>
 
           <h3>Enemy Force and damage</h3>
-          <p>Enemy total Force can be split between Melee, Ranged, and Magic with bounded random variation. This matters for asymmetric parties because each incoming lane is mitigated by army Defense plus the matching Force stat.</p>
-          <p>Outgoing player damage uses total player Force and enemy Defense. Incoming damage is calculated lane-by-lane, summed, then floored. The editable Game Model contains the currently assumed combat constants.</p>
+          <p>Enemy total Force can be split between Melee, Ranged, and Magic with bounded random variation. For each incoming lane, effective player defense is the matching Force stat plus the army's Defense multiplied by the player defense factor.</p>
+          <p>Both directions use the same mitigation constant. Incoming damage is calculated lane-by-lane, summed, then rounded to the nearest integer. Outgoing player damage uses combined player Force against raw enemy Defense, then floors the result. Both constants are editable in Game Model.</p>
         </section>
 
         <section id="help-xp">
@@ -499,7 +510,7 @@ namespace GauntletWeb {
         <section id="help-game-model">
           <h2>Game Model</h2>
           <p>Most players should not need to change the underlying model. Use <strong>File → Show Game Model</strong> if you want to run sensitivity tests or adjust mechanics as new information becomes available.</p>
-          <p>The model includes node distances, wave/combat timing, starting stats, mitigation constants, enemy scaling, lane variation, XP formulas, material values, and other simulation assumptions. Game Model defaults can be restored without resetting your profiles.</p>
+          <p>The model includes node distances, wave/combat timing, starting stats, a shared mitigation constant, player defense factor, enemy scaling, lane variation, XP formulas, material values, and other simulation assumptions. Game Model defaults can be restored without resetting your profiles.</p>
         </section>
 
         <section id="help-privacy">
@@ -523,7 +534,7 @@ namespace GauntletWeb {
     panel.appendChild(el("p","muted","These are model assumptions, not hidden constants. Change them freely for sensitivity tests."));
     const form=el("div","form-grid game-form");panel.appendChild(form);
     const fields:[keyof Gauntlet.GameConfig,string][]=[
-      ["fortress_node_distance","Fortress ↔ node distance (px)"],["gather_process_distance","Gather ↔ process distance (px)"],["action_time_min","Minimum action time (s)"],["action_time_max","Maximum action time (s)"],["fortress_speedup","Fortress speed-up"],["prep_seconds","Prep time before wave 1 (s)"],["wave_interval","Wave interval (s)"],["combat_interval","Combat interval (s)"],["starting_stat","Starting army stat"],["incoming_constant","Incoming mitigation constant"],["outgoing_constant","Outgoing mitigation constant"],["lane_noise_per_wave","Lane-noise bound growth / wave"],["lane_noise_cap","Lane-noise maximum bound"],["health_base","Enemy health base coefficient"],["health_growth","Enemy health growth"],["health_milestone_mult","Enemy health × per milestone"],["health_milestone_every","Health milestone every N waves"],["attack_growth","Enemy attack growth"],["defense_per_wave","Enemy defense / wave"],["action_xp_base","Action XP base"],["action_xp_wave_slope","Action XP / wave"],["failure_xp_mult","Failure XP multiplier"],["completion_xp_power","Completion XP exponent"],["raw_material_value_divisor","Raw material value divisor"],["max_wave","Simulation wave ceiling"]
+      ["fortress_node_distance","Fortress ↔ node distance (px)"],["gather_process_distance","Gather ↔ process distance (px)"],["action_time_min","Minimum action time (s)"],["action_time_max","Maximum action time (s)"],["fortress_speedup","Fortress speed-up"],["prep_seconds","Prep time before wave 1 (s)"],["wave_interval","Wave interval (s)"],["combat_interval","Combat interval (s)"],["starting_stat","Starting army stat"],["mitigation_constant","Mitigation constant"],["player_defense_factor","Player defense factor"],["lane_noise_per_wave","Lane-noise bound growth / wave"],["lane_noise_cap","Lane-noise maximum bound"],["health_base","Enemy health base coefficient"],["health_growth","Enemy health growth"],["health_milestone_mult","Enemy health × per milestone"],["health_milestone_every","Health milestone every N waves"],["attack_growth","Enemy attack growth"],["defense_per_wave","Enemy defense / wave"],["action_xp_base","Action XP base"],["action_xp_wave_slope","Action XP / wave"],["failure_xp_mult","Failure XP multiplier"],["completion_xp_power","Completion XP exponent"],["raw_material_value_divisor","Raw material value divisor"],["max_wave","Simulation wave ceiling"]
     ];
     const inputs=new Map<keyof Gauntlet.GameConfig,HTMLInputElement>();
     for(const [key,label] of fields){const inp=inputRow(form,label,String(state.game[key] as any),"number");inputs.set(key,inp);}
@@ -531,7 +542,7 @@ namespace GauntletWeb {
     const matsWrap=el("div","form-grid single-form");panel.appendChild(matsWrap);const mats=inputRow(matsWrap,"Processed material values by tier (T0 onward)",state.game.material_values.join(","));panel.appendChild(el("p","muted",`Comma-separated. The number of entries sets the maximum profile tier; ${state.game.material_values.length} entries currently allow T0–T${maxProfileTier()}.`));
     const actions=el("div","actions");panel.appendChild(actions);const restore=el("button","secondary","Restore game-model defaults");const apply=el("button","primary","Apply game-model changes");const close=el("button","secondary","Close Game Model");close.onclick=closeGameModel;actions.append(restore,apply,close);
     restore.onclick=()=>{if(!confirm("Restore only Game model settings from factory defaults? Profiles and Experiment settings will be left unchanged."))return;state.game=Gauntlet.deepClone(factoryState.game);saveStateNow();renderGameModel();setStatus("Restored game-model defaults");};
-    apply.onclick=()=>{try{for(const [key] of fields){const inp=inputs.get(key)!;(state.game as any)[key]=(key==="health_milestone_every"||key==="max_wave")?intValue(inp):(numValue(inp));}if(!(state.game.action_time_min>0)||state.game.action_time_max<state.game.action_time_min)throw new Error("Action time limits must be positive, with maximum at least as large as minimum.");if(!(state.game.fortress_speedup>0))throw new Error("Fortress speed-up must be greater than zero.");state.game.use_lane_noise=noise.input.checked;const vals=mats.value.split(",").map(x=>Number(x.trim())).filter(Number.isFinite).map(Math.trunc);if(!vals.length)throw new Error("Material values cannot be empty");state.game.material_values=vals;clampProfilesToGameModel();saveStateNow();renderProfiles();renderExperiment();setStatus("Applied and saved game-model changes");}catch(err){alert(err instanceof Error?err.message:String(err));}};
+    apply.onclick=()=>{try{for(const [key] of fields){const inp=inputs.get(key)!;(state.game as any)[key]=(key==="health_milestone_every"||key==="max_wave")?intValue(inp):(numValue(inp));}if(!(state.game.action_time_min>0)||state.game.action_time_max<state.game.action_time_min)throw new Error("Action time limits must be positive, with maximum at least as large as minimum.");if(!(state.game.fortress_speedup>0))throw new Error("Fortress speed-up must be greater than zero.");if(!(state.game.mitigation_constant>0)||!Number.isFinite(state.game.mitigation_constant))throw new Error("Mitigation constant must be a positive finite number.");if(!(state.game.player_defense_factor>=0)||!Number.isFinite(state.game.player_defense_factor))throw new Error("Player defense factor must be a nonnegative finite number.");state.game.use_lane_noise=noise.input.checked;const vals=mats.value.split(",").map(x=>Number(x.trim())).filter(Number.isFinite).map(Math.trunc);if(!vals.length)throw new Error("Material values cannot be empty");state.game.material_values=vals;clampProfilesToGameModel();saveStateNow();renderProfiles();renderExperiment();setStatus("Applied and saved game-model changes");}catch(err){alert(err instanceof Error?err.message:String(err));}};
   }
 
   function snapshotState():Gauntlet.AppState{return Gauntlet.deepClone(state);}
