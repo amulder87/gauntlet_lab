@@ -178,8 +178,6 @@ Most players should not need to change the underlying game model.
 
 The Game Model tab is hidden by default and can be opened from the File menu.
 
-Enemy wave HP follows its original 1.039 growth and 1.55× milestone jumps through Wave 100. After Wave 100, per-wave growth eases to 1.022 and subsequent 20-wave milestone jumps become 1.06×. The Game Model exposes the easing wave and both sets of growth factors for sensitivity testing. Existing browser settings receive the new late-game defaults without replacing customized early scaling.
-
 It contains editable mechanics and constants such as:
 
 - node distances
