@@ -38,6 +38,9 @@ namespace Gauntlet {
     health_growth: number;
     health_milestone_mult: number;
     health_milestone_every: number;
+    health_easing_wave: number;
+    health_late_growth: number;
+    health_late_milestone_mult: number;
     attack_growth: number;
     defense_per_wave: number;
     action_xp_base: number;
