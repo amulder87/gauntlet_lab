@@ -5,8 +5,18 @@ namespace Gauntlet {
   export function roundHalfUp(x: number): number { return Math.floor(x + 0.5); }
 
   export function enemyHealth(wave: number, cfg: GameConfig): number {
-    const milestone = Math.floor(wave / Math.max(1, cfg.health_milestone_every));
-    const value = cfg.health_base * wave * Math.pow(cfg.health_growth, wave) * Math.pow(cfg.health_milestone_mult, milestone);
+    // Growth and 20-wave milestone jumps become gentler after the easing wave.
+    // Preserve the early scaling exactly through that wave (including its milestone).
+    const easingWave = Math.max(1, Math.trunc(cfg.health_easing_wave));
+    const milestoneEvery = Math.max(1, Math.trunc(cfg.health_milestone_every));
+    const milestones = Math.floor(wave / milestoneEvery);
+    const earlyMilestones = Math.min(milestones, Math.floor(easingWave / milestoneEvery));
+    const lateMilestones = milestones - earlyMilestones;
+    const value = cfg.health_base * wave
+      * Math.pow(cfg.health_growth, Math.min(wave, easingWave))
+      * Math.pow(cfg.health_late_growth, Math.max(0, wave - easingWave))
+      * Math.pow(cfg.health_milestone_mult, earlyMilestones)
+      * Math.pow(cfg.health_late_milestone_mult, lateMilestones);
     return roundHalfUp(value);
   }
 

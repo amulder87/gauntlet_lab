@@ -224,7 +224,7 @@ Some Gauntlet mechanics are documented directly, while others have been inferred
 
 The model has been tested against recorded values for:
 
-- enemy wave HP scaling
+- enemy wave HP scaling, including the gentler curve after Wave 100
 - enemy Force scaling
 - enemy Defense scaling
 - observed incoming damage
