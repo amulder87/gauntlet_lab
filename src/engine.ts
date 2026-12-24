@@ -59,6 +59,22 @@ namespace Gauntlet {
     return savedRawTotalContribution(Math.max(0, Math.trunc(savedRaw)) * processedMaterialValue, cfg);
   }
 
+  // Each produced item has its own tier and processed state; material-save
+  // contributions are intentionally tracked outside backpack capacity.
+  interface Material { value: number; processed: boolean; }
+  export interface LoopResult {
+    deposit: DepositEvent;
+    instantDeposits: DepositEvent[];
+    xpEvents: ActionXPEvent[];
+  }
+
+  function probabilisticRawBank(value: number, cfg: GameConfig, rng: RandomSource): number {
+    const exact = value / Math.max(1e-9, cfg.raw_material_value_divisor ?? 3);
+    const whole = Math.floor(exact);
+    const fraction = exact - whole;
+    return whole + (fraction > 1e-9 && rng.random() < fraction ? 1 : 0);
+  }
+
   export function generateOneLoop(
     profile: PlayerProfile,
     role: Role,
@@ -66,7 +82,7 @@ namespace Gauntlet {
     rng: RandomSource,
     startTime: number,
     captureXp: boolean,
-  ): { deposit: DepositEvent; xpEvents: ActionXPEvent[] } {
+  ): LoopResult {
     const rs = profile.role_stats[role];
     const speed = Math.max(1e-9, profile.movement_speed);
     const bagSize = Math.max(1, Math.trunc(profile.backpack_size));
@@ -74,10 +90,9 @@ namespace Gauntlet {
     const gatherP = clamp(rs.gather_success, 0, 1);
     const processP = clamp(rs.process_success, 0, 1);
     const saveP = materialSaveChance(rs);
+    const autoP = autoProcessBankChance(profile);
     const baseTier = Math.max(0, Math.min(cfg.material_values.length - 1, Math.trunc(rs.tier)));
     const baseValue = cfg.material_values[baseTier];
-    // Lucky upgrades are per successfully gathered item, including each item
-    // from a double gather. Defense and T10+ cannot receive the upgrade.
     const luckyP = role !== "Defense" && baseTier < 10 && baseTier + 1 < cfg.material_values.length
       ? clamp(cfg.lucky_upgrade_chance ?? 0.01, 0, 1) : 0;
     const luckyValue = luckyP > 0 ? cfg.material_values[baseTier + 1] : baseValue;
@@ -85,50 +100,70 @@ namespace Gauntlet {
     const gatherTime = Math.max(1e-6, rs.gather_time / fortressSpeedup);
     const processTime = Math.max(1e-6, rs.process_time / fortressSpeedup);
     const xpEvents: ActionXPEvent[] = [];
+    const instantDeposits: DepositEvent[] = [];
     let t = startTime + cfg.fortress_node_distance / speed;
+    let savedRawValue = 0;
+    const bag: Material[] = [];
 
-    // Retain each item's upgrade status through processing; a single double
-    // gather may produce zero, one, or two upgraded goods.
-    const luckyItems: boolean[] = [];
-    while (luckyItems.length < bagSize) {
+    // Never switch to legacy logic when the unlock is 0%. Probability-zero
+    // outcomes simply skip the random draw, using this same material path.
+    const roll = (chance: number): boolean => chance > 0 && (chance >= 1 || rng.random() < chance);
+    const award = (multiplier: number): void => {
+      if (captureXp) xpEvents.push({time: t, multiplier});
+    };
+    const resolveGatheredItem = (): void => {
+      award(1); // A double-gathered item earns its own full gathering XP.
+      const value = roll(luckyP) ? luckyValue : baseValue;
+      const processed = roll(autoP);
+      if (processed) {
+        award(0.5); // Autoprocess is a free, successful half-XP action.
+        if (roll(saveP)) savedRawValue += value;
+      }
+      if (roll(autoP)) {
+        const amount = processed ? value : probabilisticRawBank(value, cfg, rng);
+        if (amount > 0) instantDeposits.push({time: t, role, amount});
+      } else {
+        bag.push({value, processed});
+      }
+    };
+
+    while (bag.length < bagSize) {
       t += gatherTime;
-      const success = rng.random() < gatherP;
-      if (captureXp) xpEvents.push({time: t, success});
-      if (success) {
-        const isLucky = luckyP > 0 && rng.random() < luckyP;
-        luckyItems.push(isLucky);
-        if (luckyItems.length < bagSize && rng.random() < doubleP) {
-          const secondIsLucky = luckyP > 0 && rng.random() < luckyP;
-          luckyItems.push(secondIsLucky);
-        }
+      if (rng.random() < gatherP) {
+        resolveGatheredItem();
+        // First item (including its autobank) resolves before checking for
+        // the optional second item. The bonus item never double-gathers again.
+        if (bag.length < bagSize && roll(doubleP)) resolveGatheredItem();
+      } else {
+        award(cfg.failure_xp_mult);
       }
     }
 
     t += cfg.gather_process_distance / speed;
     let processedValue = 0;
-    let savedRawValue = 0;
-    for (const isLucky of luckyItems) {
+    for (const item of bag) {
+      if (item.processed) {
+        processedValue += item.value;
+        continue; // Already processed at gathering, no time or extra XP.
+      }
       t += processTime;
       const success = rng.random() < processP;
-      if (captureXp) xpEvents.push({time: t, success});
+      award(success ? 1 : cfg.failure_xp_mult);
       if (success) {
-        const itemValue = isLucky ? luckyValue : baseValue;
-        processedValue += itemValue;
-        // Only successful processing attempts can preserve their raw input.
-        // Saved raw contributes one fraction of that item's actual tier value.
-        if (saveP > 0 && rng.random() < saveP) savedRawValue += itemValue;
+        processedValue += item.value;
+        if (roll(saveP)) savedRawValue += item.value;
       }
     }
 
     t += cfg.fortress_node_distance / speed;
-    const amount = processedValue + savedRawTotalContribution(savedRawValue, cfg);
     return {
-      deposit: {time: t, role, amount},
+      deposit: {time: t, role, amount: processedValue + savedRawTotalContribution(savedRawValue, cfg)},
+      instantDeposits,
       xpEvents,
     };
   }
 
-  interface HeapDeposit extends DepositEvent { idx: number; }
+  interface HeapDeposit extends DepositEvent { idx: number; completesLoop: boolean; }
   class DepositHeap {
     private data: HeapDeposit[] = [];
     get length(): number { return this.data.length; }
@@ -195,11 +230,13 @@ namespace Gauntlet {
     const workerRngs: RandomSource[] = profiles.map((_p, idx) => rngFactory.worker(seed, idx));
     const heap = new DepositHeap();
     const realXpEvents: ActionXPEvent[] = [];
-    for (let idx = 0; idx < profiles.length; idx++) {
-      const one = generateOneLoop(profiles[idx], roles[idx], cfg, workerRngs[idx], 0, idx === realIndex);
-      heap.push({...one.deposit, idx});
+    const enqueueLoop = (idx: number, startTime: number): void => {
+      const one = generateOneLoop(profiles[idx], roles[idx], cfg, workerRngs[idx], startTime, idx === realIndex);
+      for (const instant of one.instantDeposits) heap.push({...instant, idx, completesLoop: false});
+      heap.push({...one.deposit, idx, completesLoop: true});
       if (idx === realIndex) realXpEvents.push(...one.xpEvents);
-    }
+    };
+    for (let idx = 0; idx < profiles.length; idx++) enqueueLoop(idx, 0);
 
     const laneRng: RandomSource = rngFactory.lane(seed);
     const stats = {} as Record<Role, number>;
@@ -225,9 +262,9 @@ namespace Gauntlet {
         const ev = heap.pop()!;
         stats[ev.role] += ev.amount;
         if (ev.role === "Health") currentHp += ev.amount;
-        const one = generateOneLoop(profiles[ev.idx], roles[ev.idx], cfg, workerRngs[ev.idx], ev.time, ev.idx === realIndex);
-        heap.push({...one.deposit, idx: ev.idx});
-        if (ev.idx === realIndex) realXpEvents.push(...one.xpEvents);
+        // Instant autobanks do not start new production loops. Only the
+        // final fortress deposit finishes a loop and schedules the next.
+        if (ev.completesLoop) enqueueLoop(ev.idx, ev.time);
       }
     };
 
@@ -292,7 +329,7 @@ namespace Gauntlet {
       if (ev.time > deathTime + EPS) break;
       const wave = currentWaveForXp(ev.time, cfg);
       const base = cfg.action_xp_base + cfg.action_xp_wave_slope * wave;
-      actionXp += ev.success ? base : base * cfg.failure_xp_mult;
+      actionXp += base * ev.multiplier;
     }
     const completionXp = Math.pow(highestCleared, cfg.completion_xp_power);
     const totalXp = actionXp + completionXp;

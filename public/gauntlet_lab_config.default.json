@@ -1,5 +1,5 @@
 {
-  "config_version": 7,
+  "config_version": 8,
   "defaults": {
     "profiles": {
       "Me": {
@@ -52,7 +52,8 @@
             "process_success": 0.75,
             "material_save": 0.0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Clone": {
         "name": "Clone",
@@ -104,7 +105,8 @@
             "process_success": 0.75,
             "material_save": 0.0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T0": {
         "name": "Generic T0",
@@ -156,7 +158,8 @@
             "process_success": 0.75,
             "material_save": 0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T1": {
         "name": "Generic T1",
@@ -208,7 +211,8 @@
             "process_success": 0.775,
             "material_save": 0.025
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T2": {
         "name": "Generic T2",
@@ -260,7 +264,8 @@
             "process_success": 0.8,
             "material_save": 0.05
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T3": {
         "name": "Generic T3",
@@ -312,7 +317,8 @@
             "process_success": 0.825,
             "material_save": 0.075
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T4": {
         "name": "Generic T4",
@@ -364,7 +370,8 @@
             "process_success": 0.85,
             "material_save": 0.1
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T5": {
         "name": "Generic T5",
@@ -416,7 +423,8 @@
             "process_success": 0.875,
             "material_save": 0.125
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T6": {
         "name": "Generic T6",
@@ -468,7 +476,8 @@
             "process_success": 0.9,
             "material_save": 0.15
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T7": {
         "name": "Generic T7",
@@ -520,7 +529,8 @@
             "process_success": 0.925,
             "material_save": 0.175
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T8": {
         "name": "Generic T8",
@@ -572,7 +582,8 @@
             "process_success": 0.95,
             "material_save": 0.2
           }
-        }
+        },
+        "auto_process_bank_chance": 0.05
       },
       "Generic T9": {
         "name": "Generic T9",
@@ -624,7 +635,8 @@
             "process_success": 0.975,
             "material_save": 0.225
           }
-        }
+        },
+        "auto_process_bank_chance": 0.05
       },
       "Generic T10": {
         "name": "Generic T10",
@@ -676,7 +688,8 @@
             "process_success": 1.0,
             "material_save": 0.25
           }
-        }
+        },
+        "auto_process_bank_chance": 0.15
       },
       "Generic T11": {
         "name": "Generic T11",
@@ -728,7 +741,8 @@
             "process_success": 1.0,
             "material_save": 0.3
           }
-        }
+        },
+        "auto_process_bank_chance": 0.15
       }
     },
     "party": [
@@ -898,7 +912,8 @@
             "process_success": 0.75,
             "material_save": 0.0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Clone": {
         "name": "Clone",
@@ -950,7 +965,8 @@
             "process_success": 0.75,
             "material_save": 0.0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T0": {
         "name": "Generic T0",
@@ -1002,7 +1018,8 @@
             "process_success": 0.75,
             "material_save": 0
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T1": {
         "name": "Generic T1",
@@ -1054,7 +1071,8 @@
             "process_success": 0.775,
             "material_save": 0.025
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T2": {
         "name": "Generic T2",
@@ -1106,7 +1124,8 @@
             "process_success": 0.8,
             "material_save": 0.05
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T3": {
         "name": "Generic T3",
@@ -1158,7 +1177,8 @@
             "process_success": 0.825,
             "material_save": 0.075
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T4": {
         "name": "Generic T4",
@@ -1210,7 +1230,8 @@
             "process_success": 0.85,
             "material_save": 0.1
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T5": {
         "name": "Generic T5",
@@ -1262,7 +1283,8 @@
             "process_success": 0.875,
             "material_save": 0.125
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T6": {
         "name": "Generic T6",
@@ -1314,7 +1336,8 @@
             "process_success": 0.9,
             "material_save": 0.15
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T7": {
         "name": "Generic T7",
@@ -1366,7 +1389,8 @@
             "process_success": 0.925,
             "material_save": 0.175
           }
-        }
+        },
+        "auto_process_bank_chance": 0.0
       },
       "Generic T8": {
         "name": "Generic T8",
@@ -1418,7 +1442,8 @@
             "process_success": 0.95,
             "material_save": 0.2
           }
-        }
+        },
+        "auto_process_bank_chance": 0.05
       },
       "Generic T9": {
         "name": "Generic T9",
@@ -1470,7 +1495,8 @@
             "process_success": 0.975,
             "material_save": 0.225
           }
-        }
+        },
+        "auto_process_bank_chance": 0.05
       },
       "Generic T10": {
         "name": "Generic T10",
@@ -1522,7 +1548,8 @@
             "process_success": 1.0,
             "material_save": 0.25
           }
-        }
+        },
+        "auto_process_bank_chance": 0.15
       },
       "Generic T11": {
         "name": "Generic T11",
@@ -1574,7 +1601,8 @@
             "process_success": 1.0,
             "material_save": 0.3
           }
-        }
+        },
+        "auto_process_bank_chance": 0.15
       }
     },
     "party": [
