@@ -16,6 +16,8 @@ namespace Gauntlet {
     name: string;
     movement_speed: number;
     backpack_size: number;
+    // Both unlocks share one chance, but roll independently for each item.
+    auto_process_bank_chance?: number;
     role_stats: Record<Role, RoleStats>;
   }
 
@@ -102,7 +104,7 @@ namespace Gauntlet {
   }
 
   export interface DepositEvent { time: number; role: Role; amount: number; }
-  export interface ActionXPEvent { time: number; success: boolean; }
+  export interface ActionXPEvent { time: number; multiplier: number; }
   export interface RunResult {
     highest_cleared: number;
     death_time: number;
@@ -186,8 +188,22 @@ namespace Gauntlet {
     return clamp(typeof explicit === "number" && Number.isFinite(explicit) ? explicit : defaultMaterialSaveForTier(stats.tier), 0, 1);
   }
 
+  export function defaultAutoProcessBankChance(profileName: string): number {
+    const match = /^Generic T(\d+)$/.exec(profileName);
+    if (!match) return 0;
+    const tier = Number(match[1]);
+    return tier >= 10 ? 0.15 : tier >= 8 ? 0.05 : 0;
+  }
+
+  export function autoProcessBankChance(profile: PlayerProfile): number {
+    const v = profile.auto_process_bank_chance;
+    // Older custom profiles have neither unlock. Older built-in generic
+    // profiles inherit their tier's unlock rather than losing it on upgrade.
+    return clamp(Number.isFinite(v) ? v! : defaultAutoProcessBankChance(profile.name), 0, 1);
+  }
+
   export function profileSignature(profile: PlayerProfile): string {
-    const vals: (string|number)[] = [round9(profile.movement_speed), profile.backpack_size];
+    const vals: (string|number)[] = [round9(profile.movement_speed), profile.backpack_size, round9(autoProcessBankChance(profile))];
     for (const role of ROLES) {
       const rs = profile.role_stats[role];
       vals.push(rs.tier, round9(rs.gather_time), round9(rs.gather_success), round9(rs.double_gather), round9(rs.process_time), round9(rs.process_success), round9(materialSaveChance(rs)));

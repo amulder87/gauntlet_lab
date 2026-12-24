@@ -335,6 +335,16 @@ namespace GauntletWeb {
     const nameInput=inputRow(top,"Name",profile.name,"text",readonly);
     const speedInput=inputRow(top,"Movement speed (px/s)",editableNumber(profile.movement_speed),"number",readonly);
     const bagInput=inputRow(top,"Backpack size",String(profile.backpack_size),"number",readonly);
+    const autoLabel=el("label","field-label","Autoprocess / autobank");
+    const autoSelect=el("select","input") as HTMLSelectElement;
+    for (const value of [0,5,15]) {
+      const opt=el("option") as HTMLOptionElement;
+      opt.value=String(value);opt.textContent=`${value}%`;
+      autoSelect.appendChild(opt);
+    }
+    autoSelect.value=String(Math.round(Gauntlet.autoProcessBankChance(profile)*100));
+    autoSelect.disabled=readonly;
+    top.append(autoLabel,autoSelect);
 
     const maxTier=maxProfileTier();
     const actionMin=state.game.action_time_min;
@@ -364,7 +374,7 @@ namespace GauntletWeb {
     apply.onclick=()=>{
       try{
         const old=selectedProfile;let newName=nameInput.value.trim();if(!newName)throw new Error("Name cannot be empty");if(newName!==old&&state.profiles[newName])throw new Error("A profile with that name already exists");
-        const p=Gauntlet.deepClone(profile);p.name=newName;p.movement_speed=Math.round(numValue(speedInput,p.movement_speed)*10)/10;p.backpack_size=Math.max(1,intValue(bagInput,p.backpack_size));
+        const p=Gauntlet.deepClone(profile);p.name=newName;p.movement_speed=Math.round(numValue(speedInput,p.movement_speed)*10)/10;p.backpack_size=Math.max(1,intValue(bagInput,p.backpack_size));p.auto_process_bank_chance=Number(autoSelect.value)/100;
         for(const role of Gauntlet.ROLES){const a=roleInputs.get(role)!;p.role_stats[role]={tier:Math.max(0,Math.min(maxTier,Math.trunc(numValue(a[0])))),gather_time:roundDecimal(Gauntlet.clamp(numValue(a[1]),actionMin,actionMax),3),gather_success:percentValue(a[2]),double_gather:percentValue(a[3]),process_time:roundDecimal(Gauntlet.clamp(numValue(a[4]),actionMin,actionMax),3),process_success:percentValue(a[5]),material_save:percentValue(a[6])};}
         if(newName!==old){for(const slot of state.party)if(slot.profile_name===old)slot.profile_name=newName;replaceProfilePreservingOrder(old,newName,p);}else state.profiles[newName]=p;
         selectedProfile=newName;Gauntlet.cloneFromMe(state);saveStateNow();renderProfiles();renderExperiment();setStatus(`Applied and saved profile: ${newName}`);
@@ -479,7 +489,7 @@ namespace GauntletWeb {
 
         <section id="help-profiles">
           <h2>Profiles</h2>
-          <p>A profile describes one player or stand-in. Each profile can have its own movement speed, backpack size, role tiers, gather/process times, success chances, per-role double-gather chance, and per-role material-save chance. Gather/process times are entered at normal out-of-fortress speed; the simulator applies the Game Model's Fortress speed-up internally.</p>
+          <p>A profile describes one player or stand-in. Each profile can have its own movement speed, backpack size, role tiers, gather/process times, success chances, per-role double-gather chance, and per-role material-save chance, and a shared Autoprocess / autobank unlock (0%, 5%, or 15%). Gather/process times are entered at normal out-of-fortress speed; the simulator applies the Game Model's Fortress speed-up internally.</p>
           <p>Generic T0 through T11 profiles are included as convenient starting points. The built-in <strong>Clone</strong> automatically follows <strong>Me</strong>, except its movement speed is 90% of Me's speed. Other profiles can be dragged to reorder them; that order is saved in the browser.</p>
         </section>
 
@@ -500,7 +510,7 @@ namespace GauntletWeb {
           <h2>How the simulation works</h2>
           <h3>Resource loops</h3>
           <p>Players walk from the fortress to a gathering node, gather until the backpack is full, walk to processing, attempt to process each raw resource once, then return to the fortress and deposit the processed resources into their assigned army stat.</p>
-          <p>Gather failures consume time but produce nothing. Successful double gathers produce two resources when backpack space allows. Each gathered item independently has a 1% default lucky-upgrade chance to become one material tier higher; this is unavailable to Defense or at T10 and above. The chance can be changed in Game Model. Failed processing attempts lose the raw resource. A lucky-upgraded raw item processes into an item worth its upgraded tier's value. After a successful processing action, Material save % can also preserve the raw material, including its upgraded tier. Saved raw materials are carried back with the processed items and contribute their combined raw value when deposited; that raw contribution is floored only after all saved materials are summed.</p>
+          <p>Gather failures consume time but produce nothing. Each successful material (including the bonus item from a double gather) awards full gathering XP and rolls its own lucky upgrade, autoprocess, and autobank outcomes. Lucky upgrades improve an item's material tier by one, except for Defense and T10+. A successful autoprocess immediately processes the item and awards half normal processing XP; its raw input may also be preserved by Material save %. Autobanked materials contribute immediately during gathering without occupying bag space. Raw autobanks divide the material's value by the raw-material divisor and round probabilistically. Items not autobanked fill the backpack; already-processed items skip processing actions at the processing node. Failed ordinary processing loses the raw item. Material-saved raw contributions remain outside backpack capacity, are totaled across the loop, and are floored once upon the normal fortress deposit.</p>
 
           <h3>Waves and combat</h3>
           <p>The raid has a two-minute preparation period before Wave 1. After that, waves arrive on a fixed global 20-second clock. Combat occurs every 1.5 seconds, with the first hit 1.5 seconds after a wave arrives. Killing a wave does not reset the global wave clock.</p>

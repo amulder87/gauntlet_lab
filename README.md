@@ -32,6 +32,7 @@ Each profile can have its own:
 - process time
 - process success chance
 - double-gather chance
+- shared Autoprocess / autobank unlock (0%, 5%, or 15%)
 
 Gauntlet Lab includes generic profiles from **T0 through T10** that can be used directly or as starting points for custom profiles. "T11" is a T10 profile with near maxed-out stats.
 
@@ -103,11 +104,11 @@ A normal production loop consists of:
 
 Failed gathering attempts consume time but produce no resource.
 
-A successful double gather produces two resources when backpack space allows.
+A successful double gather creates a second material at no extra action time, awarding full gathering XP for both items. The second material is checked after resolving the first item's autobank result, and cannot trigger another double gather.
 
 Every successfully gathered item independently has a **1% lucky upgrade chance** by default, including each item of a double gather. A lucky item gains one material tier (so T7 becomes T8), and when processed successfully it contributes the upgraded tier's value. Lucky upgrades do not occur for Defense gathering or at T10 and above. A successful material-save roll also retains the upgraded raw item's value, divided by the raw-material divisor; all saved raw contributions are summed before flooring the deposit bonus. The lucky chance is configurable in Game Model.
 
-Each raw resource receives one processing attempt. A failed processing attempt loses that resource.
+Each gathered material independently rolls lucky upgrade, autoprocess, and autobank. Both unlocks use the profile's shared percentage but roll independently. Generic T0–T7 profiles have 0%, T8–T9 have 5%, and T10–T11 have 15%. Autoprocess instantly processes the item during gathering, awards half the normal processing-action XP, and may preserve a saved raw input. Autobank immediately contributes the processed item at full value or the raw item at one-third value (with probabilistic rounding), without occupying a bag slot. Raw items that remain in the bag get one ordinary processing attempt; autoprocessed items are skipped when processing. A failed processing attempt loses the raw item. All material-save raw values accumulate separately without occupying bag space, and are floored only on the normal fortress deposit.
 
 ### Waves and combat
 
@@ -177,6 +178,8 @@ The simulator tracks these effects directly.
 Most players should not need to change the underlying game model.
 
 The Game Model tab is hidden by default and can be opened from the File menu.
+
+Enemy wave HP follows its original 1.039 growth and 1.55× milestone jumps through Wave 100. After Wave 100, per-wave growth eases to 1.022 and subsequent 20-wave milestone jumps become 1.06×. The Game Model exposes the easing wave and both sets of growth factors for sensitivity testing. Existing browser settings receive the new late-game defaults without replacing customized early scaling.
 
 It contains editable mechanics and constants such as:
 

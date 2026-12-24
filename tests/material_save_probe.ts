@@ -43,11 +43,12 @@ profile.role_stats.Health.double_gather=0;
 profile.role_stats.Health.process_success=1;
 profile.role_stats.Health.material_save=0.20;
 
-// 36 gather successes, with 35 failed double-gather checks; then 36 successful
-// processing actions, with exactly the first 7 material-save checks succeeding.
+// With disabled chances, both autoprocess and autobank still use the unified
+// per-material processing path. 36 gathering successes followed by 36 normal
+// processing successes, with exactly the first 7 material saves succeeding.
 const draws:number[]=[];
-for(let i=0;i<36;i++){draws.push(0);if(i<35)draws.push(0.9);}
-for(let i=0;i<36;i++){draws.push(0);draws.push(i<7?0:0.9);}
+for(let i=0;i<36;i++) draws.push(0);
+for(let i=0;i<36;i++) draws.push(0,i<7?0:0.9);
 // Disable luck in the historical example so the original deterministic
 // sequence remains unchanged and still exercises material-save behavior.
 const noLuckyCfg=Gauntlet.deepClone(cfgMS);
@@ -70,9 +71,9 @@ luckyProfile.backpack_size=2;
 luckyProfile.role_stats.Health.double_gather=1;
 luckyProfile.role_stats.Health.material_save=0;
 function testDoubleLucky(firstRoll:number,secondRoll:number,expected:number):void {
-  // gather success; first lucky; double gather success; second lucky;
-  // then one successful processing action for each gathered item.
-  const sequence=[0,firstRoll,0,secondRoll,0,0];
+  // gather success; first lucky; second lucky (guaranteed double gather);
+  // then one successful processing action per item.
+  const sequence=[0,firstRoll,secondRoll,0,0];
   const amount=Gauntlet.generateOneLoop(luckyProfile,'Health',cfgMS,new SequenceRandom(sequence),0,false).deposit.amount;
   if(amount!==expected) throw new Error(`Double gather luck ${firstRoll}/${secondRoll}: expected ${expected}, got ${amount}`);
 }
@@ -88,10 +89,10 @@ luckySaveProfile.backpack_size=3;
 luckySaveProfile.role_stats.Health.double_gather=0;
 luckySaveProfile.role_stats.Health.material_save=1;
 const mixedRawSequence=[
-  0,0.005,0.5, // success, lucky, no double
-  0,0.5,0.5,   // success, normal, no double
-  0,0.5,       // success, normal, bag now full
-  0,0, 0,0, 0,0, // all three processing actions succeed and save material
+  0,0.005,  // success, lucky (no double)
+  0,0.5,    // success, normal
+  0,0.5,    // success, normal, bag now full
+  0,0,0,    // all three processing actions succeed; saving is guaranteed
 ];
 const mixed=Gauntlet.generateOneLoop(luckySaveProfile,'Health',cfgMS,new SequenceRandom(mixedRawSequence),0,false);
 // Processed: 22+16+16=54. Saved raw: floor((22+16+16)/3)=18.
@@ -111,19 +112,117 @@ if(luckyFailAmount!==0) throw new Error('Failed lucky-item processing must lose 
 function oneItemAt(role:Gauntlet.Role,tier:number,cfg:Gauntlet.GameConfig,draws:number[],profileName='Generic T7'):number {
   const p=Gauntlet.deepClone(docMS.defaults.profiles[profileName]);
   p.backpack_size=1;
+  p.auto_process_bank_chance=0;
   p.role_stats[role].tier=tier;
   p.role_stats[role].gather_success=1;
   p.role_stats[role].process_success=1;
   p.role_stats[role].material_save=0;
   return Gauntlet.generateOneLoop(p,role,cfg,new SequenceRandom(draws),0,false).deposit.amount;
 }
-if(oneItemAt('Melee',9,forcedLuckyCfg,[0,0.5,0])!==40) throw new Error('T9 lucky item should be T10 material');
+if(oneItemAt('Melee',9,forcedLuckyCfg,[0,0])!==40) throw new Error('T9 lucky item should be T10 material');
 if(oneItemAt('Melee',10,forcedLuckyCfg,[0,0])!==40) throw new Error('T10 must never lucky-upgrade');
 if(oneItemAt('Melee',10,forcedLuckyCfg,[0,0],'Generic T11')!==40) throw new Error('Named T11 still has T10 materials and cannot lucky-upgrade');
 if(oneItemAt('Defense',7,forcedLuckyCfg,[0,0])!==16) throw new Error('Defense gathering cannot lucky-upgrade');
 const truncatedCfg=Gauntlet.deepClone(forcedLuckyCfg);
 truncatedCfg.material_values=truncatedCfg.material_values.slice(0,8);
 if(oneItemAt('Health',7,truncatedCfg,[0,0])!==16) throw new Error('Lucky upgrade must not exceed configured material values');
+
+// Newly shipped unlock defaults and missing-field behavior.
+for (const [tier, chance] of [[0,0],[7,0],[8,0.05],[9,0.05],[10,0.15],[11,0.15]]) {
+  const p=docMS.defaults.profiles[`Generic T${tier}`];
+  if (Gauntlet.autoProcessBankChance(p)!==chance) throw new Error(`T${tier} unlock should be ${chance}`);
+  const old=Gauntlet.deepClone(p);
+  delete old.auto_process_bank_chance;
+  if (Gauntlet.autoProcessBankChance(old)!==chance) throw new Error(`Old T${tier} unlock fallback should be ${chance}`);
+}
+const customMissing=Gauntlet.deepClone(profile);customMissing.name='My custom';delete customMissing.auto_process_bank_chance;
+if(Gauntlet.autoProcessBankChance(customMissing)!==0) throw new Error('Legacy custom unlock must default to 0%');
+const profileWithUnlock=Gauntlet.deepClone(customMissing);profileWithUnlock.auto_process_bank_chance=0.05;
+if(Gauntlet.profileSignature(customMissing)===Gauntlet.profileSignature(profileWithUnlock)) throw new Error('Unlock must affect profile signature');
+
+// A double gather can yield one instant-bank item and one normal bag item,
+// even with only one free slot. Both award gather XP independently. An
+// autoprocessed and autobanked item can also generate a saved raw resource
+// that stays outside the bag until the normal deposit.
+const autoProfile=Gauntlet.deepClone(docMS.defaults.profiles['Generic T8']);
+autoProfile.backpack_size=1;
+autoProfile.auto_process_bank_chance=0.15;
+const autoRole=autoProfile.role_stats.Health;
+autoRole.double_gather=1;
+autoRole.gather_success=1;
+autoRole.process_success=1;
+autoRole.material_save=1;
+const noLuckyAutoCfg=Gauntlet.deepClone(cfgMS);
+noLuckyAutoCfg.lucky_upgrade_chance=0;
+// gather success, first item autoprocess yes, autobank yes,
+// bonus item autoprocess no, autobank no, ordinary processing succeeds.
+const autoExample=Gauntlet.generateOneLoop(autoProfile,'Health',noLuckyAutoCfg,
+  new SequenceRandom([0,0,0,0.9,0.9,0]),0,true);
+if(autoExample.instantDeposits.length!==1 || autoExample.instantDeposits[0].amount!==22) throw new Error('Expected immediate processed T8 autobank of 22');
+if(autoExample.deposit.amount!==36) throw new Error(`Expected bag processed 22 + floor((22+22)/3)=36, got ${autoExample.deposit.amount}`);
+if(autoExample.instantDeposits[0].time>=autoExample.deposit.time) throw new Error('Autobank must precede normal deposit');
+if(autoExample.xpEvents.length!==4 || autoExample.xpEvents.reduce((sum,e)=>sum+e.multiplier,0)!==3.5) throw new Error('Expected 2 gather XP + half autoprocess XP + ordinary process XP');
+
+// Raw autobank rounds a fractional material contribution independently, not
+// as part of the material-save accumulator. T8 raw 22/3 => 7 or 8.
+const rawExample=(roundRoll:number)=>Gauntlet.generateOneLoop(autoProfile,'Health',noLuckyAutoCfg,
+  new SequenceRandom([0,0.9,0,roundRoll,0.9,0.9,0]),0,true);
+const rawUp=rawExample(0.2),rawDown=rawExample(0.8);
+if(rawUp.instantDeposits[0].amount!==8 || rawDown.instantDeposits[0].amount!==7) throw new Error('Raw autobank must use per-item probabilistic rounding');
+if(rawUp.deposit.amount!==29 || rawDown.deposit.amount!==29) throw new Error('Raw autobank must not trigger save, but bag processing can');
+if(rawUp.xpEvents.length!==3 || rawUp.xpEvents.reduce((sum,e)=>sum+e.multiplier,0)!==3) throw new Error('Double gather must produce 2 gather XP and 1 normal process XP');
+
+// An item autoprocessed into the bag skips the later processing action; its
+// saved raw input still contributes once on normal deposit.
+const processedBag=Gauntlet.deepClone(autoProfile);
+processedBag.role_stats.Health.double_gather=0;
+const preprocessed=Gauntlet.generateOneLoop(processedBag,'Health',noLuckyAutoCfg,
+  new SequenceRandom([0,0,0.9]),0,true);
+if(preprocessed.deposit.amount!==29 || preprocessed.instantDeposits.length!==0) throw new Error('Preprocessed bag item should give 22+floor(22/3)=29');
+if(preprocessed.xpEvents.length!==2 || preprocessed.xpEvents[1].multiplier!==0.5) throw new Error('Preprocessed item must award only half processing XP');
+
+// Autos are checked during gathering only: a raw item left in the bag must
+// get a standard processing attempt even when its subsequent process fails.
+const rawFail=Gauntlet.deepClone(processedBag);
+rawFail.role_stats.Health.process_success=0;
+const rawFailLoop=Gauntlet.generateOneLoop(rawFail,'Health',noLuckyAutoCfg,
+  new SequenceRandom([0,0.9,0.9,0.5]),0,true);
+if(rawFailLoop.deposit.amount!==0 || rawFailLoop.xpEvents[1].multiplier!==noLuckyAutoCfg.failure_xp_mult) throw new Error('Failed ordinary processing should lose raw item');
+
+// Independently replay every worker's completed loops to verify that the
+// simulator applies instant autobanks at their actual times, schedules the
+// next loop only on normal deposit, and awards XP at the right wave.
+for (const seed of [1023,4019,9531]) {
+  const player=Gauntlet.deepClone(docMS.defaults.profiles['Generic T8']);
+  player.auto_process_bank_chance=0.15;
+  const party=Array.from({length:5},()=>player);
+  const roles:Gauntlet.Role[]=['Health','Melee','Ranged','Magic','Defense'];
+  const run=Gauntlet.simulateOne(party,roles,0,cfgMS,seed);
+  const expected:Record<Gauntlet.Role,number>={Health:cfgMS.starting_stat,Melee:cfgMS.starting_stat,Ranged:cfgMS.starting_stat,Magic:cfgMS.starting_stat,Defense:cfgMS.starting_stat};
+  let expectedXp=0;
+  let instantCount=0;
+  for(let worker=0;worker<party.length;worker++) {
+    const role=roles[worker];
+    const rng=Gauntlet.FAST_RNG_FACTORY.worker(seed,worker);
+    let t=0;
+    for(let loopNum=0;loopNum<1000 && t<run.death_time;loopNum++) {
+      const loop=Gauntlet.generateOneLoop(player,role,cfgMS,rng,t,worker===0);
+      for(const ev of loop.instantDeposits) {
+        if(ev.time<=run.death_time+1e-9){expected[role]+=ev.amount;instantCount++;}
+      }
+      if(loop.deposit.time<=run.death_time+1e-9) expected[role]+=loop.deposit.amount;
+      if(worker===0) for(const ev of loop.xpEvents) {
+        if(ev.time<=run.death_time+1e-9) expectedXp+=(cfgMS.action_xp_base+cfgMS.action_xp_wave_slope*Gauntlet.currentWaveForXp(ev.time,cfgMS))*ev.multiplier;
+      }
+      t=loop.deposit.time;
+    }
+  }
+  if(instantCount<10) throw new Error('Expected many real-time autobank events in replay check');
+  if(run.final_max_hp!==expected.Health || run.final_melee!==expected.Melee || run.final_ranged!==expected.Ranged || run.final_magic!==expected.Magic || run.final_defense!==expected.Defense) {
+    throw new Error(`Event queue mismatch for seed ${seed}: ${JSON.stringify(expected)} vs ${JSON.stringify(run)}`);
+  }
+  if(Math.abs(run.action_xp-expectedXp)>1e-6) throw new Error(`Timed XP mismatch seed ${seed}: ${run.action_xp} vs ${expectedXp}`);
+}
 
 console.log(JSON.stringify({
   exact_example:exact.deposit.amount,
